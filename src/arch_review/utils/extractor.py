@@ -1,6 +1,8 @@
 """File extraction — extracts architecture text from PDF, images, Mermaid, and plain text.
 
-Tesseract OCR is REQUIRED for this project. Install it before running:
+Tesseract OCR is only required for OCR paths (images and scanned PDFs). Text,
+Markdown, Mermaid and text-layer PDFs work without it. Install Tesseract before
+running OCR:
   macOS:  brew install tesseract
   Ubuntu: sudo apt-get install tesseract-ocr
   Windows: https://github.com/UB-Mannheim/tesseract/wiki
@@ -14,17 +16,38 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-# ── Tesseract required check ───────────────────────────────────────────────────
-def _check_tesseract() -> None:
-    """Verify Tesseract is installed. Raise with clear install instructions if not."""
+# ── Tesseract lazy check ───────────────────────────────────────────────────────
+# OCR is only needed for images and scanned PDFs. We do NOT verify Tesseract at
+# import time — that would crash the whole app even for formats that never touch
+# OCR (.txt, .md, .mmd, text-layer PDFs). The check runs lazily, only when an
+# extractor is actually about to run OCR.
+def _require_ocr():
+    """Return the pytesseract module, or raise a clear, accurate error.
+
+    Distinguishes the two failure modes that were previously conflated:
+      1. the Python package `pytesseract` is not installed, and
+      2. the Tesseract binary is not installed / not on PATH.
+    """
     try:
         import pytesseract
+    except ImportError as exc:
+        raise OSError(
+            "\n\n"
+            "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+            "  The Python package 'pytesseract' is not installed.\n"
+            "  Install project dependencies:\n\n"
+            "  pip install pytesseract\n"
+            "  # or: pip install -r requirements.txt\n"
+            "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+        ) from exc
+
+    try:
         pytesseract.get_tesseract_version()
     except Exception as exc:
         raise OSError(
             "\n\n"
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
-            "  Tesseract OCR is required for arch-review.\n"
+            "  The Tesseract OCR binary was not found on PATH.\n"
             "  Install it with ONE of the following commands:\n\n"
             "  macOS:   brew install tesseract\n"
             "  Ubuntu:  sudo apt-get install tesseract-ocr\n"
@@ -33,8 +56,7 @@ def _check_tesseract() -> None:
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
         ) from exc
 
-# Run check at module load — fail fast and clearly
-_check_tesseract()
+    return pytesseract
 
 
 # ── Public API ─────────────────────────────────────────────────────────────────
@@ -78,11 +100,11 @@ def _extract_pdf(file_bytes: bytes) -> str:
     except ImportError as exc:
         raise ImportError("PyMuPDF not installed. Run: pip install pymupdf") from exc
 
-    import pytesseract
     from PIL import Image
 
     doc = fitz.open(stream=file_bytes, filetype="pdf")
     pages_text = []
+    pytesseract = None  # lazily initialized only if a scanned page needs OCR
 
     for page_num in range(len(doc)):
         page = doc[page_num]
@@ -94,6 +116,8 @@ def _extract_pdf(file_bytes: bytes) -> str:
         else:
             # Scanned page — render at 2x and OCR
             logger.info("Page %d: no text layer, using OCR", page_num + 1)
+            if pytesseract is None:
+                pytesseract = _require_ocr()
             try:
                 mat = fitz.Matrix(2, 2)
                 pix = page.get_pixmap(matrix=mat)
@@ -117,7 +141,7 @@ def _extract_pdf(file_bytes: bytes) -> str:
 
 def _extract_image(file_bytes: bytes) -> str:
     """Extract text from image via Tesseract OCR."""
-    import pytesseract
+    pytesseract = _require_ocr()
     from PIL import Image
 
     img = Image.open(io.BytesIO(file_bytes))
