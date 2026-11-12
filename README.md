@@ -1,20 +1,46 @@
-<div align="center">
+# arch-review
 
-# 🏗️ arch-review
+**AI-Powered Architecture Review Assistant**
 
-### AI-Powered Architecture Review Assistant
+arch-review evaluates an architecture using a coordinated team of agents: an Agent Manager, seven domain specialists and a Synthesizer. It accepts architecture descriptions and supported document or diagram inputs, then produces prioritized findings and decision-support artifacts.
 
-**9 agents total · 7 specialists · parallel execution · self-evolving memory · PDF/image upload with OCR**
+## What it is designed to do
 
-[![CI](https://github.com/juliopessan/arch-review-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/juliopessan/arch-review-assistant/actions)
-[![Security](https://github.com/juliopessan/arch-review-assistant/actions/workflows/security.yml/badge.svg)](https://github.com/juliopessan/arch-review-assistant/actions)
-[![Python](https://img.shields.io/pypi/pyversions/arch-review)](https://pypi.org/project/arch-review)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+- Review security, reliability, cost, observability, scalability, performance and maintainability.
+- Produce severity-ranked findings with recommendations and architect-level questions.
+- Generate Architecture Decision Records (ADRs) from review findings.
+- Support feedback-informed review workflows and agent-specific memory.
+- Expose run-time information such as per-agent timing, token usage and cost where available.
 
-[Demo](#web-ui) · [Quick Start](#quick-start) · [How it works](#how-it-works) · [Supported Models](#supported-models) · [Contributing](CONTRIBUTING.md)
+## Agent workflow
 
-</div>
+`Input architecture → Manager scopes review → specialist agents analyze in parallel → Synthesizer deduplicates and prioritizes → findings and ADRs`
+
+The Manager can selectively activate specialists based on workload context. This is intended to avoid irrelevant checks, not to replace a human architecture review board.
+
+## Run locally
+
+```bash
+git clone https://github.com/juliopessan/arch-review-assistant
+cd arch-review-assistant
+pip install -e .
+streamlit run web/app.py
+```
+
+For OCR-based document ingestion, install Tesseract as described below. Configure the model provider credentials using environment variables or the Web UI. Do not commit API keys or secrets.
+
+## Engineering and assurance
+
+The repository includes CI and security workflow definitions, a Python package, CLI and Streamlit interface. Review the workflow results and test suite before treating a particular revision as production-ready.
+
+**Human accountability:** findings are recommendations for an architect to validate. They are not automatic approvals, compliance certifications or substitutes for threat modeling and operational testing.
+
+## Explore
+
+- [CI workflows](.github/workflows/)
+- [Security workflow](.github/workflows/)
+- [Python package](pyproject.toml)
+- [Contributing](CONTRIBUTING.md)
 
 ---
 
